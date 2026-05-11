@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# Virtual environments
+venv/
+env/
+.env
+ml/
+
+# Model files (large binaries — use Git LFS or just regenerate)
+# Comment these out if you want to commit the model:
+# model/pricing_model.pkl
+# model/scaler.pkl
+
+# Data
+# model/ecommerce_data.csv
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp

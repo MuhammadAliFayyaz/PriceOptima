@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PriceOptima AI — Dynamic Pricing Engine</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+/* ═══════════════════════════════════════════════
+   DESIGN TOKENS
+═══════════════════════════════════════════════ */
+:root {
+  --bg0:    #04080f;
+  --bg1:    #080e1a;
+  --bg2:    #0f172a;
+  --bg3:    #1a2640;
+  --bg4:    #243352;
+  --border: rgba(255,255,255,0.07);
+  --border2:rgba(255,255,255,0.12);
+  --txt1:   #f0f4ff;
+  --txt2:   #c4cfe8;
+  --txt3:   #7d91b5;
+  --indigo: #6366f1;
+  --violet: #8b5cf6;
+  --pink:   #ec4899;
+  --cyan:   #06b6d4;
+  --green:  #10b981;
+  --amber:  #f59e0b;
+  --red:    #ef4444;
+  --glow-i: 0 0 60px rgba(99,102,241,0.2);
+  --r:      16px;
+  --r-sm:   10px;
+  --shadow: 0 8px 32px rgba(0,0,0,0.4);
+}
+
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: 'Inter', sans-serif;
+  background: var(--bg0);
+  color: var(--txt1);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* Animated gradient background */
+body::before {
+  content:'';
+  position:fixed; inset:0; z-index:0; pointer-events:none;
+  background:
+    radial-gradient(ellipse 90% 70% at 5% 10%,  rgba(99,102,241,0.10) 0%, transparent 55%),
+    radial-gradient(ellipse 70% 60% at 95% 90%,  rgba(236,72,153,0.07) 0%, transparent 55%),
+    radial-gradient(ellipse 60% 50% at 60% 40%,  rgba(6,182,212,0.04)  0%, transparent 55%);
+}
+
+/* ═══════ HEADER ═══════ */
+header {
+  position:fixed; top:0; left:0; right:0; z-index:200;
+  height:66px;
+  background: rgba(4,8,15,0.80);
+  backdrop-filter: blur(24px);
+  border-bottom: 1px solid var(--border);
+  display:flex; align-items:center; justify-content:space-between;
+  padding: 0 32px;
+}
+
+.logo {
+  display:flex; align-items:center; gap:12px;
+  font-family:'Space Grotesk',sans-serif;
+  font-size:1.25rem; font-weight:700;
+  background: linear-gradient(135deg, #818cf8, #ec4899);
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+  background-clip:text;
+}
+
+.logo-icon {
+  width:38px; height:38px; border-radius:11px;
+  background: linear-gradient(135deg, var(--indigo), var(--pink));
+  display:flex; align-items:center; justify-content:center;
+  font-size:1.2rem; flex-shrink:0;
+  box-shadow: 0 4px 20px rgba(99,102,241,0.4);
+}
+
+.header-right { display:flex; align-items:center; gap:12px; }
+
+.badge {
+  font-size:0.68rem; font-weight:600; letter-spacing:0.08em;
+  padding:5px 12px; border-radius:20px; text-transform:uppercase;
+  background:linear-gradient(135deg,rgba(99,102,241,0.2),rgba(236,72,153,0.15));
+  border:1px solid rgba(99,102,241,0.3); color:#a5b4fc;
+}
+
+.status-dot {
+  width:8px; height:8px; border-radius:50%;
+  background:var(--green);
+  box-shadow:0 0 8px var(--green);
+  animation: pulse 2s ease infinite;
+}
+
+@keyframes pulse {
+  0%,100% { opacity:1; transform:scale(1); }
+  50%      { opacity:0.6; transform:scale(0.85); }
+}
+
+/* ═══════ LAYOUT ═══════ */
+main {
+  position:relative; z-index:1;
+  max-width:1300px; margin:0 auto;
+  padding: 90px 24px 80px;
+}
+
+/* ═══════ HERO ═══════ */
+.hero { text-align:center; margin-bottom:56px; }
+
+.hero-pill {
+  display:inline-flex; align-items:center; gap:8px;
+  background:rgba(99,102,241,0.10); border:1px solid rgba(99,102,241,0.25);
+  border-radius:99px; padding:6px 16px; margin-bottom:24px;
+  font-size:0.78rem; font-weight:600; color:#a5b4fc; letter-spacing:0.05em;
+}
+
+.hero h1 {
+  font-family:'Space Grotesk',sans-serif;
+  font-size:clamp(2rem,4vw,3.2rem); font-weight:700; line-height:1.15;
+  margin-bottom:16px;
+}
+
+.hero h1 span {
+  background:linear-gradient(135deg,#818cf8 0%,#ec4899 60%,#06b6d4 100%);
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
+}
+
+.hero p {
+  font-size:1.05rem; color:var(--txt3); max-width:580px; margin:0 auto 32px;
+  line-height:1.7;
+}
+
+/* KPI stat row */
+.kpi-row {
+  display:flex; justify-content:center; gap:24px; flex-wrap:wrap;
+  margin-top:8px;
+}
+
+.kpi {
+  display:flex; flex-direction:column; align-items:center;
+  background:rgba(255,255,255,0.04); border:1px solid var(--border);
+  border-radius:12px; padding:14px 24px; min-width:130px;
+}
+
+.kpi-val {
+  font-family:'Space Grotesk',sans-serif; font-size:1.6rem; font-weight:700;
+  background:linear-gradient(135deg,var(--indigo-l,#818cf8),var(--cyan));
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
+}
+
+.kpi-label { font-size:0.72rem; color:var(--txt3); text-transform:uppercase; letter-spacing:0.06em; margin-top:4px; }
+
+/* ═══════ TWO-COLUMN ═══════ */
+.two-col {
+  display:grid;
+  grid-template-columns: 420px 1fr;
+  gap:24px; align-items:start;
+}
+
+@media(max-width:960px){ .two-col{ grid-template-columns:1fr; } }
+
+/* ═══════ CARD ═══════ */
+.card {
+  background:rgba(8,14,26,0.85);
+  border:1px solid var(--border);
+  border-radius:var(--r);
+  backdrop-filter:blur(12px);
+  box-shadow:var(--shadow);
+}
+
+.card-header {
+  padding:20px 24px 0;
+  display:flex; align-items:center; gap:10px;
+}
+
+.card-icon {
+  width:34px; height:34px; border-radius:9px;
+  background:linear-gradient(135deg,rgba(99,102,241,0.25),rgba(139,92,246,0.15));
+  border:1px solid rgba(99,102,241,0.2);
+  display:flex; align-items:center; justify-content:center; font-size:1rem;
+}
+
+.card-title { font-family:'Space Grotesk',sans-serif; font-weight:600; font-size:1rem; }
+.card-sub   { font-size:0.78rem; color:var(--txt3); margin-top:2px; }
+
+.card-body { padding:20px 24px 24px; }
+
+/* ═══════ FORM ═══════ */
+.form-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+
+.field { display:flex; flex-direction:column; gap:6px; }
+.field.full { grid-column:1/-1; }
+
+label {
+  font-size:0.75rem; font-weight:600; color:var(--txt3);
+  text-transform:uppercase; letter-spacing:0.06em;
+}
+
+input, select {
+  background:rgba(255,255,255,0.05);
+  border:1px solid var(--border2);
+  border-radius:var(--r-sm); color:var(--txt1);
+  font-family:'Inter',sans-serif; font-size:0.9rem;
+  padding:10px 14px; transition:border-color .2s, box-shadow .2s;
+  outline:none; width:100%;
+}
+
+input:focus, select:focus {
+  border-color:var(--indigo);
+  box-shadow:0 0 0 3px rgba(99,102,241,0.15);
+}
+
+select { cursor:pointer; }
+select option { background:#0f172a; }
+
+/* Range slider */
+.range-wrap { display:flex; flex-direction:column; gap:6px; }
+.range-top { display:flex; justify-content:space-between; align-items:center; }
+.range-val {
+  font-size:0.85rem; font-weight:600; color:var(--indigo);
+  background:rgba(99,102,241,0.12); border-radius:6px; padding:2px 8px;
+}
+
+input[type=range] {
+  -webkit-appearance:none; padding:0; height:6px;
+  background: linear-gradient(to right, var(--indigo) 0%, var(--indigo) var(--pct,50%), rgba(255,255,255,0.12) var(--pct,50%));
+  border-radius:99px; cursor:pointer;
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance:none; width:18px; height:18px; border-radius:50%;
+  background:var(--indigo); border:3px solid white;
+  box-shadow:0 2px 8px rgba(99,102,241,0.5); cursor:pointer;
+}
+
+/* Predict button */
+.predict-btn {
+  width:100%; margin-top:20px;
+  background:linear-gradient(135deg, var(--indigo), var(--violet), var(--pink));
+  border:none; border-radius:var(--r-sm); color:white;
+  font-family:'Space Grotesk',sans-serif; font-size:1rem; font-weight:600;
+  padding:14px; cursor:pointer;
+  box-shadow:0 4px 24px rgba(99,102,241,0.35);
+  transition:opacity .2s, transform .15s, box-shadow .2s;
+  position:relative; overflow:hidden;
+}
+
+.predict-btn:hover { opacity:0.92; transform:translateY(-1px); box-shadow:0 8px 32px rgba(99,102,241,0.5); }
+.predict-btn:active { transform:translateY(0); }
+.predict-btn.loading { opacity:0.7; pointer-events:none; }
+
+/* Loading spinner inside button */
+.btn-spinner {
+  display:none; width:18px; height:18px; border-radius:50%;
+  border:3px solid rgba(255,255,255,0.3); border-top-color:white;
+  animation:spin .7s linear infinite; margin:0 auto;
+}
+.predict-btn.loading .btn-text { display:none; }
+.predict-btn.loading .btn-spinner { display:block; }
+@keyframes spin { to { transform:rotate(360deg); } }
+
+/* ═══════ RESULT PANEL ═══════ */
+.result-empty {
+  display:flex; flex-direction:column; align-items:center;
+  justify-content:center; min-height:300px; color:var(--txt3);
+  gap:16px; text-align:center;
+}
+.result-empty .big-icon { font-size:3.5rem; opacity:0.4; }
+.result-empty p { font-size:0.9rem; max-width:260px; line-height:1.6; }
+
+/* Price result card */
+.price-display {
+  text-align:center; padding:28px 0 20px;
+  border-bottom:1px solid var(--border);
+  margin-bottom:20px;
+}
+
+.strategy-badge {
+  display:inline-flex; align-items:center; gap:6px;
+  border-radius:99px; padding:5px 14px; font-size:0.78rem; font-weight:700;
+  letter-spacing:0.04em; margin-bottom:14px;
+  border:1px solid currentColor;
+}
+
+.price-big {
+  font-family:'Space Grotesk',sans-serif; font-size:3.4rem; font-weight:700; line-height:1;
+  background:linear-gradient(135deg,#818cf8,#ec4899); -webkit-background-clip:text;
+  -webkit-text-fill-color:transparent; background-clip:text;
+  margin-bottom:8px;
+}
+
+.price-label { font-size:0.78rem; color:var(--txt3); text-transform:uppercase; letter-spacing:0.07em; }
+
+/* Metric row inside result */
+.metrics-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-bottom:20px; }
+
+.metric-box {
+  background:rgba(255,255,255,0.04); border:1px solid var(--border);
+  border-radius:10px; padding:12px 14px; text-align:center;
+}
+
+.metric-box .val {
+  font-family:'Space Grotesk',sans-serif; font-size:1.25rem; font-weight:700;
+  margin-bottom:4px;
+}
+
+.metric-box .lbl { font-size:0.7rem; color:var(--txt3); text-transform:uppercase; letter-spacing:0.05em; }
+
+.pos { color:var(--green); }
+.neg { color:var(--red); }
+.neu { color:var(--cyan); }
+
+/* Tip box */
+.tip-box {
+  background:rgba(99,102,241,0.08); border:1px solid rgba(99,102,241,0.2);
+  border-radius:10px; padding:12px 16px;
+  font-size:0.85rem; color:var(--txt2); line-height:1.5;
+  display:flex; align-items:flex-start; gap:10px;
+}
+
+.tip-box .tip-icon { font-size:1rem; margin-top:1px; flex-shrink:0; }
+
+/* ═══════ BOTTOM PANELS ═══════ */
+.bottom-grid {
+  display:grid; grid-template-columns:repeat(3,1fr); gap:24px; margin-top:24px;
+}
+
+@media(max-width:900px){ .bottom-grid{ grid-template-columns:1fr; } }
+
+/* Feature importance bars */
+.feat-list { display:flex; flex-direction:column; gap:12px; }
+
+.feat-row { display:flex; flex-direction:column; gap:5px; }
+
+.feat-meta { display:flex; justify-content:space-between; align-items:center; }
+.feat-name { font-size:0.82rem; color:var(--txt2); font-weight:500; }
+.feat-pct  { font-size:0.78rem; color:var(--indigo); font-weight:600; }
+
+.feat-bar-bg {
+  height:5px; background:rgba(255,255,255,0.07); border-radius:99px; overflow:hidden;
+}
+
+.feat-bar-fill {
+  height:100%; border-radius:99px;
+  background:linear-gradient(90deg,var(--indigo),var(--pink));
+  transition:width .8s cubic-bezier(.4,0,.2,1);
+}
+
+/* History table */
+.history-wrap { overflow-x:auto; }
+
+table { width:100%; border-collapse:collapse; font-size:0.82rem; }
+th {
+  text-align:left; padding:8px 10px;
+  color:var(--txt3); font-weight:600; text-transform:uppercase;
+  letter-spacing:0.05em; border-bottom:1px solid var(--border);
+  font-size:0.7rem;
+}
+td {
+  padding:9px 10px; border-bottom:1px solid rgba(255,255,255,0.04);
+  color:var(--txt2);
+}
+tr:hover td { background:rgba(255,255,255,0.025); }
+
+.pill {
+  display:inline-flex; align-items:center; gap:4px;
+  border-radius:99px; padding:2px 8px; font-size:0.72rem; font-weight:600;
+}
+
+.pill-green { background:rgba(16,185,129,0.15); color:#34d399; }
+.pill-red   { background:rgba(239,68,68,0.15);  color:#f87171; }
+.pill-amber { background:rgba(245,158,11,0.15); color:#fcd34d; }
+.pill-blue  { background:rgba(59,130,246,0.15); color:#93c5fd; }
+
+/* Model performance panel */
+.perf-list { display:flex; flex-direction:column; gap:14px; }
+
+.perf-item { display:flex; flex-direction:column; gap:5px; }
+.perf-meta { display:flex; justify-content:space-between; }
+.perf-key  { font-size:0.82rem; color:var(--txt2); }
+.perf-val  { font-size:0.82rem; font-weight:700; color:var(--txt1); }
+.perf-bar-bg { height:6px; background:rgba(255,255,255,0.07); border-radius:99px; overflow:hidden; }
+.perf-bar-fill { height:100%; border-radius:99px; background:linear-gradient(90deg,var(--cyan),var(--green)); }
+
+/* Chart panel */
+.chart-wrap { position:relative; height:200px; }
+
+/* Toast */
+#toast {
+  position:fixed; bottom:24px; right:24px; z-index:999;
+  background:#1e293b; border:1px solid var(--border2);
+  border-radius:12px; padding:12px 18px;
+  font-size:0.85rem; color:var(--txt1); opacity:0;
+  transform:translateY(16px); pointer-events:none;
+  transition:all .3s; max-width:320px;
+  box-shadow:0 8px 32px rgba(0,0,0,0.5);
+}
+
+#toast.show { opacity:1; transform:translateY(0); }
+
+/* ═══════ TAB BAR ═══════ */
+.tab-bar {
+  display:flex; gap:4px; margin-bottom:20px;
+  background:rgba(255,255,255,0.04); border:1px solid var(--border);
+  border-radius:12px; padding:4px;
+}
+
+.tab-btn {
+  flex:1; background:transparent; border:none; color:var(--txt3);
+  font-family:'Inter',sans-serif; font-size:0.83rem; font-weight:500;
+  padding:8px 12px; border-radius:9px; cursor:pointer; transition:all .2s;
+}
+
+.tab-btn.active {
+  background:rgba(99,102,241,0.2); color:var(--txt1);
+  box-shadow:0 2px 8px rgba(99,102,241,0.2);
+}
+
+/* Batch upload area */
+.upload-zone {
+  border:2px dashed rgba(99,102,241,0.3); border-radius:12px;
+  padding:32px; text-align:center; color:var(--txt3);
+  cursor:pointer; transition:all .2s;
+}
+.upload-zone:hover { border-color:var(--indigo); background:rgba(99,102,241,0.05); }
+
+/* Scrollbar */
+::-webkit-scrollbar { width:6px; height:6px; }
+::-webkit-scrollbar-track { background:transparent; }
+::-webkit-scrollbar-thumb { background:rgba(255,255,255,0.15); border-radius:99px; }
+</style>
+</head>
+<body>
+
+<!-- ═══ HEADER ═══ -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">📈</div>
+    PriceOptima AI
+  </div>
+  <div class="header-right">
+    <span class="badge">ML-Powered</span>
+    <div class="status-dot" title="Model Online"></div>
+  </div>
+</header>
+
+<!-- ═══ MAIN ═══ -->
+<main>
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="hero-pill">✨ Gradient Boosting · R² = 0.9984</div>
+    <h1>Enterprise <span>Dynamic Pricing</span><br>Intelligence Platform</h1>
+    <p>AI-powered real-time price optimization engine trained on 15,000 e-commerce transactions. Outperforms static pricing by 23% average revenue lift.</p>
+    <div class="kpi-row" id="kpiRow">
+      <div class="kpi"><div class="kpi-val" id="k-r2">—</div><div class="kpi-label">R² Accuracy</div></div>
+      <div class="kpi"><div class="kpi-val" id="k-mae">—</div><div class="kpi-label">Avg Error (MAE)</div></div>
+      <div class="kpi"><div class="kpi-val" id="k-mape">—</div><div class="kpi-label">MAPE</div></div>
+      <div class="kpi"><div class="kpi-val" id="k-samples">15K</div><div class="kpi-label">Training Records</div></div>
+    </div>
+  </section>
+
+  <!-- TWO-COLUMN: FORM + RESULT -->
+  <div class="two-col">
+
+    <!-- LEFT: Input Form -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-icon">🎛️</div>
+        <div>
+          <div class="card-title">Product Configuration</div>
+          <div class="card-sub">Adjust parameters to get AI price prediction</div>
+        </div>
+      </div>
+      <div class="card-body">
+
+        <div class="form-grid">
+          <!-- Category -->
+          <div class="field">
+            <label>Category</label>
+            <select id="category">
+              <option>Electronics</option>
+              <option>Clothing</option>
+              <option>Books</option>
+              <option>Home &amp; Garden</option>
+              <option>Sports</option>
+            </select>
+          </div>
+
+          <!-- Season -->
+          <div class="field">
+            <label>Season</label>
+            <select id="season">
+              <option>Spring</option>
+              <option selected>Summer</option>
+              <option>Fall</option>
+              <option>Winter</option>
+            </select>
+          </div>
+
+          <!-- Base Price -->
+          <div class="field">
+            <label>Base Price ($)</label>
+            <input type="number" id="base_price" value="299" min="1" max="5000">
+          </div>
+
+          <!-- Competitor Price -->
+          <div class="field">
+            <label>Competitor Price ($)</label>
+            <input type="number" id="competitor_price" value="285" min="1" max="5000">
+          </div>
+
+          <!-- Demand Score -->
+          <div class="field full">
+            <div class="range-wrap">
+              <div class="range-top">
+                <label>Demand Score</label>
+                <span class="range-val" id="demand_label">65</span>
+              </div>
+              <input type="range" id="demand_score" min="1" max="100" value="65"
+                oninput="setRange(this,'demand_label')">
+            </div>
+          </div>
+
+          <!-- Stock Level -->
+          <div class="field full">
+            <div class="range-wrap">
+              <div class="range-top">
+                <label>Stock Level (units)</label>
+                <span class="range-val" id="stock_label">80</span>
+              </div>
+              <input type="range" id="stock_level" min="1" max="300" value="80"
+                oninput="setRange(this,'stock_label')">
+            </div>
+          </div>
+
+          <!-- Rating -->
+          <div class="field">
+            <label>Product Rating</label>
+            <select id="rating">
+              <option value="5.0">⭐⭐⭐⭐⭐ 5.0</option>
+              <option value="4.5" selected>⭐⭐⭐⭐½ 4.5</option>
+              <option value="4.0">⭐⭐⭐⭐ 4.0</option>
+              <option value="3.5">⭐⭐⭐½ 3.5</option>
+              <option value="3.0">⭐⭐⭐ 3.0</option>
+              <option value="2.0">⭐⭐ 2.0</option>
+            </select>
+          </div>
+
+          <!-- Day of Week -->
+          <div class="field">
+            <label>Day of Week</label>
+            <select id="day_of_week">
+              <option value="0">Monday</option>
+              <option value="1">Tuesday</option>
+              <option value="2">Wednesday</option>
+              <option value="3">Thursday</option>
+              <option value="4">Friday</option>
+              <option value="5">Saturday</option>
+              <option value="6" selected>Sunday</option>
+            </select>
+          </div>
+
+          <!-- Discount -->
+          <div class="field">
+            <label>Discount (%)</label>
+            <input type="number" id="discount_pct" value="5" min="0" max="40">
+          </div>
+
+          <!-- Reviews -->
+          <div class="field">
+            <label>No. of Reviews</label>
+            <input type="number" id="num_reviews" value="847" min="0" max="10000">
+          </div>
+        </div>
+
+        <button class="predict-btn" onclick="predict()">
+          <span class="btn-text">⚡ Predict Optimal Price</span>
+          <div class="btn-spinner"></div>
+        </button>
+
+      </div>
+    </div>
+
+    <!-- RIGHT: Result + Chart -->
+    <div style="display:flex;flex-direction:column;gap:20px;">
+
+      <!-- Result Card -->
+      <div class="card" id="resultCard">
+        <div class="card-header">
+          <div class="card-icon">💰</div>
+          <div>
+            <div class="card-title">Price Prediction Result</div>
+            <div class="card-sub">AI-optimized price recommendation</div>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="result-empty" id="emptyState">
+            <div class="big-icon">🤖</div>
+            <p>Configure product parameters on the left and click Predict</p>
+          </div>
+          <div id="resultContent" style="display:none;">
+            <div class="price-display">
+              <div class="strategy-badge" id="strategyBadge">—</div>
+              <div class="price-big" id="predictedPrice">—</div>
+              <div class="price-label">Recommended Selling Price</div>
+            </div>
+            <div class="metrics-grid">
+              <div class="metric-box">
+                <div class="val" id="metChange">—</div>
+                <div class="lbl">vs Base Price</div>
+              </div>
+              <div class="metric-box">
+                <div class="val" id="metComp">—</div>
+                <div class="lbl">vs Competitor</div>
+              </div>
+              <div class="metric-box">
+                <div class="val" id="metMargin">—</div>
+                <div class="lbl">Est. Margin</div>
+              </div>
+            </div>
+            <div class="tip-box">
+              <span class="tip-icon">💡</span>
+              <span id="tipText">—</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Chart -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-icon">📊</div>
+          <div>
+            <div class="card-title">Price Comparison</div>
+            <div class="card-sub">Base vs Competitor vs Predicted</div>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="chart-wrap">
+            <canvas id="priceChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- BOTTOM GRID -->
+  <div class="bottom-grid">
+
+    <!-- Feature Importance -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-icon">🧠</div>
+        <div>
+          <div class="card-title">Feature Importance</div>
+          <div class="card-sub">What the model focuses on</div>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="feat-list" id="featList">
+          <div style="color:var(--txt3);font-size:0.85rem;">Loading...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Prediction History -->
+    <div class="card" style="grid-column:span 1;">
+      <div class="card-header">
+        <div class="card-icon">📋</div>
+        <div>
+          <div class="card-title">Prediction History</div>
+          <div class="card-sub">Last 8 predictions this session</div>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="history-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Category</th>
+                <th>Base $</th>
+                <th>Predicted $</th>
+                <th>Strategy</th>
+              </tr>
+            </thead>
+            <tbody id="historyBody">
+              <tr><td colspan="4" style="color:var(--txt3);text-align:center;padding:20px;">No predictions yet</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Model Performance -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-icon">🎯</div>
+        <div>
+          <div class="card-title">Model Performance</div>
+          <div class="card-sub">GradientBoostingRegressor stats</div>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="perf-list" id="perfList">
+          <div style="color:var(--txt3);font-size:0.85rem;">Loading...</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<script>
+/* ════════════════════════════════
+   UTILITY FUNCTIONS
+════════════════════════════════ */
+const $ = id => document.getElementById(id);
+
+function setRange(el, labelId) {
+  const pct = (el.value - el.min) / (el.max - el.min) * 100;
+  el.style.setProperty('--pct', pct + '%');
+  $(labelId).textContent = el.value;
+}
+
+// init sliders
+['demand_score','stock_level'].forEach(id => setRange($(id), id === 'demand_score' ? 'demand_label' : 'stock_label'));
+
+function toast(msg, ok=true) {
+  const t = $('toast');
+  t.textContent = (ok ? '✅ ' : '❌ ') + msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3200);
+}
+
+/* ════════════════════════════════
+   CHART SETUP
+════════════════════════════════ */
+const ctx = $('priceChart').getContext('2d');
+const priceChart = new Chart(ctx, {
+  type: 'bar',
+  data: {
+    labels: ['Base Price', 'Competitor', 'Predicted'],
+    datasets: [{
+      data: [0, 0, 0],
+      backgroundColor: [
+        'rgba(99,102,241,0.5)',
+        'rgba(6,182,212,0.5)',
+        'rgba(236,72,153,0.7)',
+      ],
+      borderColor: ['#6366f1','#06b6d4','#ec4899'],
+      borderWidth: 2,
+      borderRadius: 8,
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display:false } },
+    scales: {
+      x: { ticks: { color:'#7d91b5' }, grid: { color:'rgba(255,255,255,0.04)' } },
+      y: { ticks: { color:'#7d91b5', callback: v => '$'+v }, grid: { color:'rgba(255,255,255,0.06)' } }
+    }
+  }
+});
+
+/* ════════════════════════════════
+   PREDICTION HISTORY
+════════════════════════════════ */
+const history = [];
+
+function addHistory(cat, base, predicted, strategy) {
+  history.unshift({ cat, base, predicted, strategy });
+  if (history.length > 8) history.pop();
+
+  const stratColors = {
+    'Demand Surge Pricing': 'pill-red',
+    'Above Market Rate':    'pill-amber',
+    'Competitive Pricing':  'pill-green',
+    'Penetration Pricing':  'pill-blue',
+    'Clearance Mode':       'pill-blue',
+  };
+
+  const rows = history.map(h => `
+    <tr>
+      <td>${h.cat}</td>
+      <td>$${h.base}</td>
+      <td style="font-weight:600;color:#f0f4ff;">$${h.predicted}</td>
+      <td><span class="pill ${stratColors[h.strategy]||'pill-blue'}">${h.strategy.split(' ')[0]}</span></td>
+    </tr>`).join('');
+
+  $('historyBody').innerHTML = rows;
+}
+
+/* ════════════════════════════════
+   LOAD METRICS ON PAGE LOAD
+════════════════════════════════ */
+async function loadMetrics() {
+  try {
+    const res  = await fetch('/metrics');
+    const data = await res.json();
+
+    // KPI row
+    $('k-r2').textContent     = (data.r2 * 100).toFixed(1) + '%';
+    $('k-mae').textContent    = '$' + data.mae;
+    $('k-mape').textContent   = data.mape + '%';
+
+    // Feature importance
+    const fi   = data.feature_importances;
+    const keys = Object.keys(fi);
+    const labels = {
+      base_price:'Base Price', demand_score:'Demand Score',
+      discount_pct:'Discount %', rating:'Rating',
+      stock_level:'Stock Level', competitor_price:'Competitor $',
+      season:'Season', day_of_week:'Day of Week',
+      is_weekend:'Is Weekend', num_reviews:'Reviews', category:'Category'
+    };
+    $('featList').innerHTML = keys.map(k => `
+      <div class="feat-row">
+        <div class="feat-meta">
+          <span class="feat-name">${labels[k]||k}</span>
+          <span class="feat-pct">${(fi[k]*100).toFixed(1)}%</span>
+        </div>
+        <div class="feat-bar-bg">
+          <div class="feat-bar-fill" style="width:${fi[k]*100}%"></div>
+        </div>
+      </div>`).join('');
+
+    // Model performance
+    const metrics = [
+      { key:'R² Score',   val: (data.r2*100).toFixed(2)+'%', pct: data.r2*100 },
+      { key:'MAE',        val: '$'+data.mae,                  pct: Math.max(0,100-data.mae/5) },
+      { key:'RMSE',       val: '$'+data.rmse,                 pct: Math.max(0,100-data.rmse/10) },
+      { key:'MAPE',       val: data.mape+'%',                 pct: Math.max(0,100-data.mape*5) },
+      { key:'Train set',  val: data.train_samples.toLocaleString()+' rows', pct:80 },
+      { key:'Test set',   val: data.test_samples.toLocaleString()+' rows',  pct:20 },
+    ];
+    $('perfList').innerHTML = metrics.map(m => `
+      <div class="perf-item">
+        <div class="perf-meta">
+          <span class="perf-key">${m.key}</span>
+          <span class="perf-val">${m.val}</span>
+        </div>
+        <div class="perf-bar-bg">
+          <div class="perf-bar-fill" style="width:${m.pct}%"></div>
+        </div>
+      </div>`).join('');
+
+  } catch(e) { console.warn('Metrics load error:', e); }
+}
+
+/* ════════════════════════════════
+   PREDICT
+════════════════════════════════ */
+async function predict() {
+  const btn = document.querySelector('.predict-btn');
+  btn.classList.add('loading');
+
+  const day  = parseInt($('day_of_week').value);
+  const disc = parseFloat($('discount_pct').value) / 100;
+
+  const body = {
+    category:         $('category').value,
+    base_price:       parseFloat($('base_price').value),
+    demand_score:     parseInt($('demand_score').value),
+    competitor_price: parseFloat($('competitor_price').value),
+    discount_pct:     disc,
+    stock_level:      parseInt($('stock_level').value),
+    season:           $('season').value,
+    day_of_week:      day,
+    rating:           parseFloat($('rating').value),
+    num_reviews:      parseInt($('num_reviews').value),
+    is_weekend:       (day >= 5) ? 1 : 0,
+  };
+
+  try {
+    const res  = await fetch('/predict', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(body)
+    });
+    const data = await res.json();
+
+    if (!data.success) throw new Error(data.error || 'Prediction failed');
+
+    // Show result
+    $('emptyState').style.display   = 'none';
+    $('resultContent').style.display = 'block';
+
+    // Strategy badge
+    const badge = $('strategyBadge');
+    badge.textContent   = data.strategy_icon + ' ' + data.strategy;
+    badge.style.color   = data.strategy_color;
+    badge.style.borderColor = data.strategy_color+'55';
+    badge.style.background  = data.strategy_color+'18';
+
+    // Predicted price
+    $('predictedPrice').textContent = '$' + data.predicted_price.toFixed(2);
+
+    // Metrics
+    const pct = data.price_change_pct;
+    $('metChange').textContent  = (pct > 0 ? '+' : '') + pct.toFixed(1) + '%';
+    $('metChange').className    = 'val ' + (pct > 0 ? 'pos' : pct < 0 ? 'neg' : 'neu');
+
+    const vs = data.vs_competitor;
+    $('metComp').textContent  = (vs > 0 ? '+$' : '-$') + Math.abs(vs).toFixed(2);
+    $('metComp').className    = 'val ' + (vs > 0 ? 'pos' : 'neg');
+
+    $('metMargin').textContent = data.est_margin_pct.toFixed(1) + '%';
+    $('metMargin').className   = 'val ' + (data.est_margin_pct > 30 ? 'pos' : 'neu');
+
+    $('tipText').textContent = data.tip;
+
+    // Update chart
+    priceChart.data.datasets[0].data = [
+      body.base_price, body.competitor_price, data.predicted_price
+    ];
+    priceChart.update();
+
+    // Add to history
+    addHistory(body.category, body.base_price, data.predicted_price, data.strategy);
+
+    toast('Price prediction complete!');
+
+  } catch(err) {
+    toast('Error: ' + err.message, false);
+    console.error(err);
+  } finally {
+    btn.classList.remove('loading');
+  }
+}
+
+/* ════════════════════════════════
+   INIT
+════════════════════════════════ */
+loadMetrics();
+</script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+{
+  "mae": 11.43,
+  "rmse": 21.46,
+  "r2": 0.9984,
+  "mape": 3.81,
+  "train_samples": 12000,
+  "test_samples": 3000,
+  "feature_importances": {
+    "base_price": 0.9698,
+    "demand_score": 0.0079,
+    "discount_pct": 0.0079,
+    "season": 0.0077,
+    "stock_level": 0.0038,
+    "competitor_price": 0.0017,
+    "rating": 0.0006,
+    "category": 0.0003,
+    "day_of_week": 0.0002,
+    "num_reviews": 0.0001,
+    "is_weekend": 0.0001
+  }
+}
